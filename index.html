@@ -1,0 +1,240 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THUMBNAIL AI - Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090912;color:white;font-family:Arial,sans-serif}
+header{padding:18px;background:#151525;border-bottom:1px solid #302b48}
+.logo{font-size:23px;font-weight:900;color:#a78bfa}
+main{max-width:1100px;margin:auto;padding:18px}
+h2{font-size:20px}
+.panel{background:#171727;border:1px solid #34314c;padding:17px;border-radius:14px;margin-bottom:17px}
+label{display:block;color:#ccc;margin:14px 0 7px}
+input,select{width:100%;padding:12px;border-radius:8px;background:#090912;border:1px solid #44405e;color:white}
+input[type=color]{height:45px;padding:4px}
+input[type=range]{padding:0;accent-color:#9b7bff}
+button{border:0;border-radius:8px;padding:12px;background:linear-gradient(90deg,#7c3aed,#2563eb);color:white;font-weight:bold;margin-top:12px;cursor:pointer}
+button.secondary{background:#34314c}
+button.danger{background:#9f303b}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#canvasWrap{background:#05050a;padding:8px;border-radius:10px}
+canvas{display:block;width:100%;height:auto;border-radius:5px}
+.note{font-size:12px;color:#aaa;line-height:1.5}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{flex:1}
+@media(max-width:500px){.row{grid-template-columns:1fr}main{padding:12px}}
+</style>
+</head>
+<body>
+
+<header><div class="logo">✦ THUMBNAIL AI STUDIO</div></header>
+
+<main>
+<h2>Create Your Thumbnail 🎨</h2>
+
+<section class="panel">
+<h3>1. Upload Images</h3>
+<label>Background photo</label>
+<input type="file" id="background" accept="image/*">
+
+<label>Face / Person photo</label>
+<input type="file" id="person" accept="image/*">
+
+<p class="note">Upload your background and person photos separately. The person photo will appear on top of the background.</p>
+</section>
+
+<section class="panel">
+<h3>2. Add Thumbnail Text</h3>
+<label>Main heading</label>
+<input id="heading" value="NEW CAR VLOG" maxlength="45">
+
+<label>Subtitle</label>
+<input id="subtitle" value="FIRST DRIVE! 🔥" maxlength="60">
+
+<div class="row">
+<div>
+<label>Heading colour</label>
+<input type="color" id="headingColor" value="#ffffff">
+</div>
+<div>
+<label>Subtitle colour</label>
+<input type="color" id="subtitleColor" value="#ffdf36">
+</div>
+</div>
+
+<label>Text size</label>
+<input type="range" id="textSize" min="35" max="120" value="85">
+
+<label>Text position (horizontal)</label>
+<input type="range" id="textX" min="0" max="100" value="5">
+
+<label>Text position (vertical)</label>
+<input type="range" id="textY" min="5" max="95" value="30">
+</section>
+
+<section class="panel">
+<h3>3. Person Photo Position</h3>
+
+<label>Person photo size</label>
+<input type="range" id="personSize" min="10" max="100" value="48">
+
+<label>Horizontal position</label>
+<input type="range" id="personX" min="0" max="100" value="70">
+
+<label>Vertical position</label>
+<input type="range" id="personY" min="0" max="100" value="50">
+
+<p class="note">These controls let you position and resize the uploaded person photo.</p>
+</section>
+
+<section class="panel">
+<h3>4. Live Thumbnail Preview</h3>
+<div id="canvasWrap">
+<canvas id="canvas" width="1280" height="720"></canvas>
+</div>
+
+<div class="actions">
+<button onclick="draw()">Update Preview</button>
+<button onclick="downloadImage()">Download HD PNG ↓</button>
+<button class="secondary" onclick="resetEditor()">Reset</button>
+</div>
+<p class="note">Export size: 1280 × 720 pixels.</p>
+</section>
+
+</main>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+let bg=null;
+let person=null;
+
+function loadImage(input,callback){
+const file=input.files[0];
+if(!file)return;
+const url=URL.createObjectURL(file);
+const img=new Image();
+img.onload=()=>{
+callback(img);
+URL.revokeObjectURL(url);
+draw();
+};
+img.onerror=()=>{
+alert("Could not load this image.");
+URL.revokeObjectURL(url);
+};
+img.src=url;
+}
+
+document.getElementById("background").onchange=function(){
+loadImage(this,img=>bg=img);
+};
+
+document.getElementById("person").onchange=function(){
+loadImage(this,img=>person=img);
+};
+
+function drawImageCover(img,x,y,w,h){
+const scale=Math.max(w/img.width,h/img.height);
+const sw=w/scale;
+const sh=h/scale;
+const sx=(img.width-sw)/2;
+const sy=(img.height-sh)/2;
+ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+}
+
+function drawPerson(img,cx,cy,width){
+const ratio=img.width/img.height;
+let w=width;
+let h=width/ratio;
+if(h>680){h=680;w=h*ratio;}
+ctx.save();
+ctx.shadowColor="#000";
+ctx.shadowBlur=25;
+ctx.drawImage(img,cx-w/2,cy-h/2,w,h);
+ctx.restore();
+}
+
+function draw(){
+ctx.clearRect(0,0,1280,720);
+
+if(bg){
+drawImageCover(bg,0,0,1280,720);
+}else{
+const g=ctx.createLinearGradient(0,0,1280,720);
+g.addColorStop(0,"#211344");
+g.addColorStop(1,"#090914");
+ctx.fillStyle=g;
+ctx.fillRect(0,0,1280,720);
+}
+
+if(person){
+const size=Number(document.getElementById("personSize").value)*12;
+const x=Number(document.getElementById("personX").value)*12.8;
+const y=Number(document.getElementById("personY").value)*7.2;
+drawPerson(person,x,y,size);
+}
+
+const heading=document.getElementById("heading").value;
+const subtitle=document.getElementById("subtitle").value;
+const size=Number(document.getElementById("textSize").value);
+const x=Number(document.getElementById("textX").value)*12.8;
+const y=Number(document.getElementById("textY").value)*7.2;
+
+ctx.save();
+ctx.textAlign="left";
+ctx.textBaseline="middle";
+ctx.font="900 "+size+"px Arial";
+ctx.lineWidth=12;
+ctx.strokeStyle="#111";
+ctx.strokeText(heading,x,y,700);
+ctx.fillStyle=document.getElementById("headingColor").value;
+ctx.fillText(heading,x,y,700);
+
+ctx.font="bold 52px Arial";
+ctx.lineWidth=8;
+ctx.strokeText(subtitle,x,y+85,700);
+ctx.fillStyle=document.getElementById("subtitleColor").value;
+ctx.fillText(subtitle,x,y+85,700);
+ctx.restore();
+}
+
+function downloadImage(){
+draw();
+const link=document.createElement("a");
+link.download="thumbnail-ai.png";
+link.href=canvas.toDataURL("image/png");
+link.click();
+}
+
+function resetEditor(){
+document.getElementById("heading").value="NEW CAR VLOG";
+document.getElementById("subtitle").value="FIRST DRIVE! 🔥";
+document.getElementById("textSize").value=85;
+document.getElementById("textX").value=5;
+document.getElementById("textY").value=30;
+document.getElementById("personSize").value=48;
+document.getElementById("personX").value=70;
+document.getElementById("personY").value=50;
+document.getElementById("headingColor").value="#ffffff";
+document.getElementById("subtitleColor").value="#ffdf36";
+bg=null;
+person=null;
+document.getElementById("background").value="";
+document.getElementById("person").value="";
+draw();
+}
+
+document.querySelectorAll("input").forEach(input=>{
+input.addEventListener("input",draw);
+});
+
+draw();
+</script>
+</body>
+</html>
